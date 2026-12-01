@@ -50,7 +50,7 @@ export async function requireUser(req, res, next) {
   if (!usuario) return res.status(401).json({ error: 'Sesión inválida o caducada' })
   if (usuario.banned) return res.status(403).json({ error: 'Cuenta suspendida' })
 
-  const miembro = await miembroDe(usuario)
+  const miembro = usuario.hogarId ? { hogarId: usuario.hogarId, rol: usuario.rol } : await miembroDe(usuario)
   if (!miembro) return res.status(403).json({ error: 'Este correo no tiene acceso' })
 
   req.usuario = {
