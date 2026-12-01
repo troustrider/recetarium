@@ -3,7 +3,7 @@ import { hogarDe } from '../lib/hogar.js'
 
 const SABORES_VALIDOS = ['salado', 'dulce', 'amargo', 'umami', 'acido']
 
-function validar(data) {
+export function validar(data) {
   const errores = []
   if (!data.nombre || typeof data.nombre !== 'string' || !data.nombre.trim())
     errores.push('nombre es obligatorio')

@@ -18,6 +18,7 @@ const Planificador  = lazy(() => import('./pages/Planificador'))
 const Despensa      = lazy(() => import('./pages/Despensa'))
 const NotFound      = lazy(() => import('./pages/NotFound'))
 const AdminSesiones = lazy(() => import('./pages/AdminSesiones'))
+const Peticiones    = lazy(() => import('./pages/Peticiones'))
 
 function Rutas({ location }: { location: Location }) {
   return (
@@ -26,6 +27,7 @@ function Rutas({ location }: { location: Location }) {
       <Route path="favoritas" element={<Favoritas />} />
       <Route path="planificador" element={<Planificador />} />
       <Route path="despensa" element={<Despensa />} />
+      <Route path="peticiones" element={<Peticiones />} />
       <Route path="recetas/nueva" element={<NuevaReceta />} />
       <Route path="recetas/:id" element={<DetalleReceta />} />
       <Route path="recetas/:id/editar" element={<EditarReceta />} />

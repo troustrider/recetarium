@@ -20,6 +20,7 @@ const LINKS_MAIN = [
 const LINKS_EXTRA = [
   { to: '/planificador', label: 'Planificador semanal' },
   { to: '/despensa', label: 'Mi despensa' },
+  { to: '/peticiones', label: 'Pedir al chef' },
 ]
 
 const ALL_LINKS = [...LINKS_MAIN, ...LINKS_EXTRA]

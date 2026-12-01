@@ -567,6 +567,50 @@ if (!comoCli) {
       console.log(`${res.accion}  ${res.nombre}  ${res.id}`)
     }
   }
+} else if (cmd === 'cola') {
+  const filas = await sql`
+    SELECT p.id, p.texto, p.creada_en AS "creadaEn", u.nombre AS autor
+    FROM peticiones p LEFT JOIN usuarios u ON u.id = p.usuario_id
+    WHERE p.estado = 'pendiente' ORDER BY p.creada_en`
+  if (!filas.length) console.log('cola vacía')
+  for (const p of filas) {
+    console.log(`\n## ${p.id}  ${p.autor ?? '?'}  ${new Date(p.creadaEn).toISOString().slice(0, 16)}`)
+    console.log('<<<PETICION')
+    console.log(p.texto)
+    console.log('PETICION>>>')
+  }
+} else if (cmd === 'proponer' || cmd === 'responder') {
+  const [, peticionId, arg, ...resto] = process.argv.slice(2)
+  if (!/^[0-9a-f-]{36}$/i.test(peticionId ?? '')) {
+    console.log(`uso: chef-recetas.mjs ${cmd} <peticionId> ${cmd === 'proponer' ? '<json> [nota]' : '<nota>'}`)
+    process.exit(1)
+  }
+  let lote = null
+  let nota
+  if (cmd === 'proponer') {
+    lote = JSON.parse(readFileSync(arg, 'utf8'))
+    nota = resto.join(' ').trim() || null
+    if (!Array.isArray(lote) || !lote.length) { console.log('el lote tiene que ser un array con recetas'); process.exit(1) }
+    if (lote.some((r) => r.id)) { console.log('una propuesta solo lleva recetas nuevas, sin id'); process.exit(1) }
+    let fallos = 0
+    for (const r of lote) {
+      const { errores, avisos } = validar(r)
+      if (errores.length) { fallos++; console.log(`\nX ${r.nombre}`); errores.forEach((x) => console.log(`   ERROR  ${x}`)) }
+      else console.log(`ok ${r.nombre}${avisos.length ? '  (' + avisos.join('; ') + ')' : ''}`)
+    }
+    if (fallos) { console.log(`\n${fallos} receta(s) con errores. No se propone nada.`); process.exit(1) }
+  } else {
+    nota = [arg, ...resto].join(' ').trim()
+    if (!nota) { console.log('responder necesita una nota para quien pidió la receta'); process.exit(1) }
+  }
+  const [fila] = await sql`
+    UPDATE peticiones
+    SET estado = ${lote ? 'propuesta' : 'descartada'}, propuesta = ${lote ? JSON.stringify(lote) : null}::jsonb,
+        nota = ${nota}, actualizada_en = now()
+    WHERE id = ${peticionId} AND estado = 'pendiente'
+    RETURNING id`
+  if (!fila) { console.log('esa petición no existe o ya no está pendiente'); process.exit(1) }
+  console.log(lote ? `\npropuestas ${lote.length} receta(s); quedan a la espera de aprobación en la app` : '\nrespondida y cerrada')
 } else if (cmd === 'guarniciones') {
   // El catálogo antes que las recetas: un fallo aquí sale en decenas a la vez.
   const problemas = validarCatalogo()
@@ -580,6 +624,6 @@ X ${nombre}`)
 ${problemas.length} guarnición(es) con problemas.`); process.exit(1) }
   console.log('sin problemas')
 } else {
-  console.log('uso: chef-recetas.mjs audit | guarniciones | check <json> | check-doc | apply <json> | marcar <json> | remarcar')
+  console.log('uso: chef-recetas.mjs audit | guarniciones | check <json> | check-doc | apply <json> | marcar <json> | remarcar | cola | proponer <id> <json> [nota] | responder <id> <nota>')
   process.exit(1)
 }

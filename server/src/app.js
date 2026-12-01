@@ -6,6 +6,7 @@ import swaggerSpec from './config/swagger.js'
 import { origenPermitido } from './lib/origenes.js'
 import recetasRouter from './routes/recetas.js'
 import guarnicionesRouter from './routes/guarniciones.js'
+import peticionesRouter from './routes/peticiones.js'
 import { rutaEstado } from './routes/estado.js'
 import sesionesRouter from './routes/sesiones.js'
 import yoRouter from './routes/yo.js'
@@ -27,6 +28,7 @@ app.use(express.json())
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
 app.use('/api/v1/recetas', recetasRouter)
 app.use('/api/v1/guarniciones', guarnicionesRouter)
+app.use('/api/v1/peticiones', peticionesRouter)
 app.use('/api/v1/plan', rutaEstado('plan'))
 app.use('/api/v1/extras', rutaEstado('extras'))
 app.use('/api/v1/despensa', rutaEstado('despensa'))
