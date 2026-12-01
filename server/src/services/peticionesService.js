@@ -54,33 +54,35 @@ export async function descartar(hogarId, id) {
 }
 
 export async function aprobar(hogarId, id, validar) {
-  const [reservada] = await sql`
-    UPDATE peticiones SET estado = 'aprobada', actualizada_en = now()
+  const [peticion] = await sql`
+    SELECT propuesta FROM peticiones
     WHERE id = ${id} AND hogar_id = ${hogarId} AND estado = 'propuesta'
-    RETURNING propuesta
   `
-  if (!reservada) return null
+  if (!peticion) return null
 
-  const creadas = []
-  try {
-    for (const receta of reservada.propuesta) {
-      const errores = validar(receta)
-      if (errores.length) {
-        const error = new Error(`propuesta inválida: ${errores.join('; ')}`)
-        error.status = 422
-        throw error
-      }
-      const nueva = await recetasService.create(hogarId, null, receta)
-      creadas.push(nueva.id)
+  for (const receta of peticion.propuesta) {
+    const errores = validar(receta)
+    if (errores.length) {
+      const error = new Error(`propuesta inválida: ${errores.join('; ')}`)
+      error.status = 422
+      throw error
     }
-  } catch (err) {
-    for (const recetaId of creadas) await recetasService.remove(recetaId)
-    await sql`
-      UPDATE peticiones SET estado = 'propuesta', actualizada_en = now() WHERE id = ${id}
-    `
-    throw err
   }
+  const preparadas = []
+  for (const receta of peticion.propuesta)
+    preparadas.push(await recetasService.prepararCreacion(hogarId, null, receta, id))
+  const ids = preparadas.map((p) => p.id)
 
-  await sql`UPDATE peticiones SET receta_ids = ${creadas}::uuid[] WHERE id = ${id}`
+  // Si otra aprobación gana la carrera, el UPDATE no reserva nada y las
+  // inserciones, condicionadas a la reserva, tampoco escriben.
+  const [reservada] = await sql.transaction([
+    sql`
+      UPDATE peticiones SET estado = 'aprobada', receta_ids = ${ids}::uuid[], actualizada_en = now()
+      WHERE id = ${id} AND hogar_id = ${hogarId} AND estado = 'propuesta'
+      RETURNING id
+    `,
+    ...preparadas.flatMap((p) => p.consultas),
+  ])
+  if (reservada.length === 0) return null
   return una(hogarId, id)
 }

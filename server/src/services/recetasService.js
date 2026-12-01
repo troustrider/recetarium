@@ -84,9 +84,8 @@ export async function duenoDe(id) {
  * receta no las copia, las referencia. Un nombre que no existe es un 400, no
  * una guarnición nueva inventada por el camino.
  */
-async function fijarGuarniciones(recetaId, hogarId, nombres) {
-  await sql`DELETE FROM receta_guarniciones WHERE receta_id = ${recetaId}`
-  if (!nombres?.length) return
+async function resolverGuarniciones(hogarId, nombres) {
+  if (!nombres?.length) return []
   const filas = await sql`
     SELECT id, nombre FROM guarniciones
     WHERE borrada_en IS NULL AND (hogar_id IS NULL OR hogar_id = ${hogarId})
@@ -98,10 +97,18 @@ async function fijarGuarniciones(recetaId, hogarId, nombres) {
     error.status = 400
     throw error
   }
-  for (const [orden, nombre] of nombres.entries())
-    await sql`
+  return nombres.map((n) => idDe.get(n))
+}
+
+function consultasGuarniciones(recetaId, guarnicionIds) {
+  return [
+    sql`DELETE FROM receta_guarniciones WHERE receta_id = ${recetaId}`,
+    sql`
       INSERT INTO receta_guarniciones (receta_id, guarnicion_id, orden)
-      VALUES (${recetaId}, ${idDe.get(nombre)}, ${orden})`
+      SELECT ${recetaId}::uuid, t.g, t.o - 1
+      FROM unnest(${guarnicionIds}::uuid[]) WITH ORDINALITY AS t(g, o)
+      WHERE EXISTS (SELECT 1 FROM recetas WHERE id = ${recetaId}::uuid)`,
+  ]
 }
 
 async function getCategoryId(sabor) {
@@ -110,57 +117,72 @@ async function getCategoryId(sabor) {
   return cat.id
 }
 
-export async function create(hogarId, hogarDueno, data) {
+/**
+ * Hace las lecturas y validaciones y devuelve las escrituras sin ejecutar, para
+ * que el llamante las meta en una transacción. Con `peticionId`, la receta solo
+ * se inserta si esa petición la tiene reservada en `receta_ids`.
+ */
+export async function prepararCreacion(hogarId, hogarDueno, data, peticionId = null) {
   const { nombre, sabor, categoria, tiempoPreparacion, imagen, ingredientes, pasos, consejos, precioPorPorcion, porciones, calorias, proteinas, carbohidratos, grasas, tipo } = data
   const categoryId = await getCategoryId(sabor)
+  const guarnicionIds = await resolverGuarniciones(hogarId, data.guarniciones)
   const ficha = fichaNutricional({ ingredientes, porciones: porciones ?? 1 })
-  const [row] = await sql`
-    INSERT INTO recetas (nombre, categoria, tiempo_preparacion, imagen, ingredientes, pasos, consejos, precio_por_porcion, porciones, category_id, calorias, proteinas, carbohidratos, grasas, tipo, hierro, sin_gluten, micros, apto, hogar_id)
-    VALUES (
-      ${nombre}, ${categoria ?? null}, ${tiempoPreparacion},
-      ${imagen ?? null}, ${JSON.stringify(ingredientes)}, ${JSON.stringify(pasos)}, ${JSON.stringify(consejos ?? [])},
-      ${precioPorPorcion ?? 1}, ${porciones ?? 1}, ${categoryId},
-      ${calorias ?? null}, ${proteinas ?? null}, ${carbohidratos ?? null}, ${grasas ?? null}, ${tipo ?? 'principal'},
-      ${ficha.hierro}, ${ficha.sinGluten}, ${JSON.stringify(ficha.micros)}, ${JSON.stringify(ficha.apto)},
-      ${hogarDueno}
-    )
-    RETURNING id
+  const id = crypto.randomUUID()
+  const insertar = sql`
+    INSERT INTO recetas (id, nombre, categoria, tiempo_preparacion, imagen, ingredientes, pasos, consejos, precio_por_porcion, porciones, category_id, calorias, proteinas, carbohidratos, grasas, tipo, hierro, sin_gluten, micros, apto, hogar_id)
+    SELECT
+      ${id}::uuid, ${nombre}::text, ${categoria ?? null}::text, ${tiempoPreparacion}::int,
+      ${imagen ?? null}::text, ${JSON.stringify(ingredientes)}::jsonb, ${JSON.stringify(pasos)}::jsonb, ${JSON.stringify(consejos ?? [])}::jsonb,
+      ${precioPorPorcion ?? 1}::numeric, ${porciones ?? 1}::int, ${categoryId}::uuid,
+      ${calorias ?? null}::int, ${proteinas ?? null}::numeric, ${carbohidratos ?? null}::numeric, ${grasas ?? null}::numeric, ${tipo ?? 'principal'}::text,
+      ${ficha.hierro}::numeric, ${ficha.sinGluten}::boolean, ${JSON.stringify(ficha.micros)}::jsonb, ${JSON.stringify(ficha.apto)}::jsonb,
+      ${hogarDueno}::uuid
+    WHERE ${peticionId}::uuid IS NULL
+       OR EXISTS (SELECT 1 FROM peticiones WHERE id = ${peticionId}::uuid AND ${id}::uuid = ANY(receta_ids))
   `
-  await fijarGuarniciones(row.id, hogarId, data.guarniciones)
-  return getById(hogarId, row.id)
+  return { id, consultas: [insertar, ...consultasGuarniciones(id, guarnicionIds).slice(1)] }
+}
+
+export async function create(hogarId, hogarDueno, data) {
+  const { id, consultas } = await prepararCreacion(hogarId, hogarDueno, data)
+  await sql.transaction(consultas)
+  return getById(hogarId, id)
 }
 
 export async function update(hogarId, id, data) {
   const { nombre, sabor, categoria, tiempoPreparacion, imagen, ingredientes, pasos, consejos, precioPorPorcion, porciones, calorias, proteinas, carbohidratos, grasas, tipo } = data
   const categoryId = await getCategoryId(sabor)
+  const guarnicionIds = await resolverGuarniciones(hogarId, data.guarniciones)
   const raciones = porciones ?? (await getById(hogarId, id))?.porciones ?? 1
   const ficha = fichaNutricional({ ingredientes, porciones: raciones })
-  const result = await sql`
-    UPDATE recetas SET
-      nombre = ${nombre},
-      categoria = ${categoria ?? null},
-      tiempo_preparacion = ${tiempoPreparacion},
-      imagen = ${imagen ?? null},
-      ingredientes = ${JSON.stringify(ingredientes)},
-      pasos = ${JSON.stringify(pasos)},
-      consejos = ${JSON.stringify(consejos ?? [])},
-      category_id = ${categoryId},
-      precio_por_porcion = COALESCE(${precioPorPorcion ?? null}, precio_por_porcion),
-      porciones = COALESCE(${porciones ?? null}, porciones),
-      calorias = COALESCE(${calorias ?? null}, calorias),
-      proteinas = COALESCE(${proteinas ?? null}, proteinas),
-      carbohidratos = COALESCE(${carbohidratos ?? null}, carbohidratos),
-      grasas = COALESCE(${grasas ?? null}, grasas),
-      tipo = COALESCE(${tipo ?? null}, tipo),
-      hierro = ${ficha.hierro},
-      sin_gluten = ${ficha.sinGluten},
-      micros = ${JSON.stringify(ficha.micros)},
-      apto = ${JSON.stringify(ficha.apto)}
-    WHERE id = ${id}
-    RETURNING id
-  `
+  const [result] = await sql.transaction([
+    sql`
+      UPDATE recetas SET
+        nombre = ${nombre},
+        categoria = ${categoria ?? null},
+        tiempo_preparacion = ${tiempoPreparacion},
+        imagen = ${imagen ?? null},
+        ingredientes = ${JSON.stringify(ingredientes)},
+        pasos = ${JSON.stringify(pasos)},
+        consejos = ${JSON.stringify(consejos ?? [])},
+        category_id = ${categoryId},
+        precio_por_porcion = COALESCE(${precioPorPorcion ?? null}, precio_por_porcion),
+        porciones = COALESCE(${porciones ?? null}, porciones),
+        calorias = COALESCE(${calorias ?? null}, calorias),
+        proteinas = COALESCE(${proteinas ?? null}, proteinas),
+        carbohidratos = COALESCE(${carbohidratos ?? null}, carbohidratos),
+        grasas = COALESCE(${grasas ?? null}, grasas),
+        tipo = COALESCE(${tipo ?? null}, tipo),
+        hierro = ${ficha.hierro},
+        sin_gluten = ${ficha.sinGluten},
+        micros = ${JSON.stringify(ficha.micros)},
+        apto = ${JSON.stringify(ficha.apto)}
+      WHERE id = ${id}
+      RETURNING id
+    `,
+    ...consultasGuarniciones(id, guarnicionIds),
+  ])
   if (result.length === 0) return null
-  await fijarGuarniciones(id, hogarId, data.guarniciones)
   return getById(hogarId, id)
 }
 

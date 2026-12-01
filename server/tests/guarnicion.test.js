@@ -91,12 +91,27 @@ describe('guarniciones de una receta', () => {
   })
 
   it('rechaza un nombre que no está en el catálogo', async () => {
+    const nombre = `Guarnicion inventada ${Date.now()}`
     const res = await http.post('/recetas', recetaValida({
-      nombre: 'Guarnicion inventada',
+      nombre,
       guarniciones: ['Puré de unicornio'],
     }))
     expect(res.status).toBe(400)
     expect((await res.json()).error).toMatch(/Puré de unicornio/)
+    const lista = await (await http.get('/recetas')).json()
+    expect(lista.some((r) => r.nombre === nombre)).toBe(false)
+  })
+
+  it('una edición rechazada no toca la receta ni sus guarniciones', async () => {
+    const receta = await crear({ nombre: 'Guarnicion intacta', guarniciones: ['Brócoli al vapor'] })
+    const res = await http.put(`/recetas/${receta.id}`, recetaValida({
+      nombre: 'Guarnicion pisada',
+      guarniciones: ['Puré de unicornio'],
+    }))
+    expect(res.status).toBe(400)
+    const tras = await (await http.get(`/recetas/${receta.id}`)).json()
+    expect(tras.nombre).toBe('Guarnicion intacta')
+    expect(tras.guarniciones.map((g) => g.nombre)).toEqual(['Brócoli al vapor'])
   })
 
   it('rechaza guarniciones repetidas', async () => {

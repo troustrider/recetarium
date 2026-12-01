@@ -3,6 +3,7 @@ import { Routes, Route, useLocation, useNavigationType, type Location } from 're
 import { AnimatePresence, MotionConfig, motion, useTransform } from 'framer-motion'
 import Layout from './components/shared/Layout'
 import LoadingSpinner from './components/shared/LoadingSpinner'
+import LimiteDeError from './components/shared/LimiteDeError'
 import InstallPrompt from './components/shared/InstallPrompt'
 import useScrollDeRuta, { scrollGuardado } from './hooks/useScrollDeRuta'
 import useArrastreAtras from './hooks/useArrastreAtras'
@@ -62,9 +63,11 @@ function App() {
               style={{ top: window.scrollY - scrollGuardado(previa.key), x: debajo, opacity: veloDebajo }}
               aria-hidden
             >
-              <Suspense fallback={null}>
-                <Rutas location={previa} />
-              </Suspense>
+              <LimiteDeError fallback={null}>
+                <Suspense fallback={null}>
+                  <Rutas location={previa} />
+                </Suspense>
+              </LimiteDeError>
             </motion.div>
           )}
           <AnimatePresence initial={false} custom={paso}>
@@ -88,9 +91,11 @@ function App() {
                   a las dos: arriba, un `lazy` sin resolver cambia el árbol
                   entero por el indicador y desmonta la transición a media
                   animación, que es la pantalla en blanco de un parpadeo. */}
-              <Suspense fallback={<LoadingSpinner />}>
-                <Rutas location={location} />
-              </Suspense>
+              <LimiteDeError key={location.pathname}>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <Rutas location={location} />
+                </Suspense>
+              </LimiteDeError>
             </motion.div>
           </AnimatePresence>
         </div>
