@@ -1,4 +1,4 @@
-import { apiJson, jsonBody } from './http'
+import { apiFetch, jsonBody } from './http'
 import type { Ingrediente } from '../types/receta'
 import type { Preferencias } from '../types/preferencias'
 import type { Momento } from '../utils/momentos'
@@ -33,23 +33,63 @@ export interface PendientePlanDTO {
   raciones: number
 }
 
+export interface Versionado<T> {
+  valor: T
+  version: string | null
+}
+
+/** El campo cambió en el servidor desde que se leyó; trae lo que hay ahora. */
+export class Conflicto<T = unknown> extends Error {
+  remoto: Versionado<T>
+  constructor(remoto: Versionado<T>) {
+    super('Ha cambiado desde otro dispositivo')
+    this.remoto = remoto
+  }
+}
+
+const CABECERA = 'X-Version'
+
+async function errorDe(res: Response): Promise<Error> {
+  const body = await res.json().catch(() => ({}) as { error?: string })
+  return new Error(body.error ?? `Error ${res.status}`)
+}
+
+async function leer<T>(ruta: string): Promise<Versionado<T>> {
+  const res = await apiFetch(ruta)
+  if (!res.ok) throw await errorDe(res)
+  return { valor: (await res.json()) as T, version: res.headers.get(CABECERA) }
+}
+
 // keepalive para que el PUT sobreviva a que el móvil cierre la app justo después.
-const guardar = (ruta: string, datos: unknown) =>
-  apiJson<unknown>(ruta, { method: 'PUT', keepalive: true, ...jsonBody(datos) }).then(() => undefined)
+async function guardar<T>(ruta: string, datos: T, version: string | null): Promise<string | null> {
+  const cuerpo = jsonBody(datos)
+  const res = await apiFetch(ruta, {
+    method: 'PUT',
+    keepalive: true,
+    ...cuerpo,
+    headers: { ...cuerpo.headers, ...(version ? { [CABECERA]: version } : {}) },
+  })
+  if (res.status === 409) {
+    const { valor, version: actual } = (await res.json()) as { valor: T; version: string }
+    throw new Conflicto<T>({ valor, version: actual })
+  }
+  if (!res.ok) throw await errorDe(res)
+  return res.headers.get(CABECERA)
+}
 
-export const getPlan = () => apiJson<EntradaPlanDTO[]>('/plan')
-export const savePlan = (plan: EntradaPlanDTO[]) => guardar('/plan', plan)
+export const getPlan = () => leer<EntradaPlanDTO[]>('/plan')
+export const savePlan = (plan: EntradaPlanDTO[], version: string | null = null) => guardar('/plan', plan, version)
 
-export const getPendientes = () => apiJson<PendientePlanDTO[]>('/pendientes')
-export const savePendientes = (p: PendientePlanDTO[]) => guardar('/pendientes', p)
+export const getPendientes = () => leer<PendientePlanDTO[]>('/pendientes')
+export const savePendientes = (p: PendientePlanDTO[], version: string | null = null) => guardar('/pendientes', p, version)
 
-export const getDespensa = () => apiJson<IngredienteDespensaDTO[]>('/despensa')
-export const saveDespensa = (d: IngredienteDespensaDTO[]) => guardar('/despensa', d)
+export const getDespensa = () => leer<IngredienteDespensaDTO[]>('/despensa')
+export const saveDespensa = (d: IngredienteDespensaDTO[], version: string | null = null) => guardar('/despensa', d, version)
 
-export const getExtras = () => apiJson<Ingrediente[]>('/extras')
-export const saveExtras = (e: Ingrediente[]) => guardar('/extras', e)
+export const getExtras = () => leer<Ingrediente[]>('/extras')
+export const saveExtras = (e: Ingrediente[], version: string | null = null) => guardar('/extras', e, version)
 
 // El hogar que nunca las ha tocado recibe {}, no las de por defecto: quién
 // decide el valor de partida es el front, en un solo sitio.
-export const getPreferencias = () => apiJson<Partial<Preferencias>>('/preferencias')
-export const savePreferencias = (p: Preferencias) => guardar('/preferencias', p)
+export const getPreferencias = () => leer<Partial<Preferencias>>('/preferencias')
+export const savePreferencias = (p: Preferencias, version: string | null = null) => guardar('/preferencias', p, version)

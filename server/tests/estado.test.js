@@ -228,3 +228,38 @@ describe('validación de las preferencias', () => {
     expect(await (await http.get('/preferencias')).json()).toEqual({})
   })
 })
+
+describe('versión de cada campo', () => {
+  const version = (res) => res.headers.get('X-Version')
+  const extra = (nombre) => ({ nombre, cantidad: 1, unidad: 'ud', familia: 'otros' })
+
+  it('la lectura y la escritura devuelven la versión, que cambia con el valor', async () => {
+    const a = await http.put('/extras', [extra('sal')])
+    const b = await http.put('/extras', [extra('pimienta')])
+    expect(version(a)).toMatch(/^[0-9a-f]{32}$/)
+    expect(version(b)).not.toBe(version(a))
+    expect(version(await http.get('/extras'))).toBe(version(b))
+  })
+
+  it('con la versión vigente guarda', async () => {
+    const v = version(await http.get('/extras'))
+    const res = await http.put('/extras', [extra('comino')], { 'X-Version': v })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual([extra('comino')])
+  })
+
+  it('con una versión vieja no pisa: 409 con lo que hay ahora', async () => {
+    const vieja = version(await http.put('/extras', [extra('ajo')]))
+    await http.put('/extras', [extra('ajo'), extra('perejil')])
+    const res = await http.put('/extras', [], { 'X-Version': vieja })
+    expect(res.status).toBe(409)
+    const cuerpo = await res.json()
+    expect(cuerpo.valor.map((e) => e.nombre)).toEqual(['ajo', 'perejil'])
+    expect(cuerpo.version).toBe(version(await http.get('/extras')))
+    expect((await (await http.get('/extras')).json()).length).toBe(2)
+  })
+
+  it('las preferencias nunca tocadas también tienen versión', async () => {
+    expect(version(await http.get('/preferencias'))).toMatch(/^[0-9a-f]{32}$/)
+  })
+})

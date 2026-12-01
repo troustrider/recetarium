@@ -68,7 +68,7 @@ export function api(base, token) {
   return {
     get: (ruta) => fetch(`${base}${ruta}`, con()),
     post: (ruta, body) => fetch(`${base}${ruta}`, con({ method: 'POST', body: JSON.stringify(body) })),
-    put: (ruta, body) => fetch(`${base}${ruta}`, con({ method: 'PUT', body: JSON.stringify(body) })),
+    put: (ruta, body, headers) => fetch(`${base}${ruta}`, con({ method: 'PUT', body: JSON.stringify(body), headers })),
     patch: (ruta) => fetch(`${base}${ruta}`, con({ method: 'PATCH' })),
     del: (ruta) => fetch(`${base}${ruta}`, con({ method: 'DELETE' })),
     crudo: (ruta, options) => fetch(`${base}${ruta}`, options),

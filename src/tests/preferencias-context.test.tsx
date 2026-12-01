@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MAX_COCINAS, MAX_PRIORIDADES } from '../types/preferencias'
 
 const api = vi.hoisted(() => ({
-  getPreferencias: vi.fn().mockResolvedValue({}),
+  getPreferencias: vi.fn().mockResolvedValue({ valor: {}, version: null }),
   savePreferencias: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -26,7 +26,7 @@ async function montar() {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  api.getPreferencias.mockResolvedValue({})
+  api.getPreferencias.mockResolvedValue({ valor: {}, version: null })
 })
 
 describe('preferencias del hogar', () => {
@@ -38,7 +38,7 @@ describe('preferencias del hogar', () => {
   })
 
   it('completa lo que falte de unas preferencias guardadas a medias', async () => {
-    api.getPreferencias.mockResolvedValue({ prioridades: ['fibra'] })
+    api.getPreferencias.mockResolvedValue({ valor: { prioridades: ['fibra'] }, version: null })
     const { result } = await montar()
 
     await waitFor(() => expect(result.current.preferencias.prioridades).toEqual(['fibra']))
@@ -86,7 +86,7 @@ describe('preferencias del hogar', () => {
   })
 
   it('unas preferencias guardadas sin raciones cocinan para dos', async () => {
-    api.getPreferencias.mockResolvedValue({ prioridades: ['fibra'] })
+    api.getPreferencias.mockResolvedValue({ valor: { prioridades: ['fibra'] }, version: null })
     const { result } = await montar()
     await waitFor(() => expect(result.current.preferencias.prioridades).toEqual(['fibra']))
     expect(result.current.preferencias.racionesPorPlato).toBe(2)
@@ -116,7 +116,7 @@ describe('preferencias del hogar', () => {
 
     await waitFor(() => expect(api.savePreferencias).toHaveBeenCalled(), { timeout: 3000 })
     expect(api.savePreferencias).toHaveBeenCalledWith(
-      expect.objectContaining({ prioridades: ['hierro'], desayunos: 3 })
+      expect.objectContaining({ prioridades: ['hierro'], desayunos: 3 }), null
     )
   })
 })

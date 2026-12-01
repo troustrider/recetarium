@@ -3,7 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const api = vi.hoisted(() => ({
-  getDespensa: vi.fn().mockResolvedValue([]),
+  getDespensa: vi.fn().mockResolvedValue({ valor: [], version: null }),
   saveDespensa: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -24,7 +24,7 @@ async function montar() {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  api.getDespensa.mockResolvedValue([])
+  api.getDespensa.mockResolvedValue({ valor: [], version: null })
 })
 
 describe('añadir', () => {
@@ -319,7 +319,7 @@ describe('cache local y backend', () => {
   })
 
   it('hidratar no dispara un guardado de vuelta', async () => {
-    api.getDespensa.mockResolvedValue([{ nombre: 'arroz', familia: 'cereales', estado: 'lleno' }])
+    api.getDespensa.mockResolvedValue({ valor: [{ nombre: 'arroz', familia: 'cereales', estado: 'lleno' }], version: null })
     await montar()
     await new Promise((r) => setTimeout(r, 1000))
     expect(api.saveDespensa).not.toHaveBeenCalled()
@@ -357,20 +357,20 @@ describe('cache local y backend', () => {
 describe('vaciada desde el otro dispositivo', () => {
   it('la primera vez sube la despensa local que aún no estaba en el servidor', async () => {
     localStorage.setItem('recetarium-despensa', JSON.stringify([{ nombre: 'pollo', familia: 'carnes', estado: 'lleno' }]))
-    api.getDespensa.mockResolvedValue([])
+    api.getDespensa.mockResolvedValue({ valor: [], version: null })
 
     const { result } = await montar()
 
     expect(result.current.despensa).toHaveLength(1)
     await waitFor(() => expect(api.saveDespensa).toHaveBeenCalledWith([
       { nombre: 'pollo', familia: 'carnes', estado: 'lleno' },
-    ]))
+    ], null))
   })
 
   it('una vez sincronizada, el vacío del servidor manda y no resucita la caché', async () => {
     localStorage.setItem('recetarium-despensa', JSON.stringify([{ nombre: 'pollo', familia: 'carnes', estado: 'lleno' }]))
     localStorage.setItem('recetarium-despensa-sincronizada', '1')
-    api.getDespensa.mockResolvedValue([])
+    api.getDespensa.mockResolvedValue({ valor: [], version: null })
 
     const { result } = await montar()
 
@@ -379,7 +379,7 @@ describe('vaciada desde el otro dispositivo', () => {
   })
 
   it('recibir despensa del servidor deja el dispositivo marcado como sincronizado', async () => {
-    api.getDespensa.mockResolvedValue([{ nombre: 'arroz', familia: 'cereales', estado: 'lleno' }])
+    api.getDespensa.mockResolvedValue({ valor: [{ nombre: 'arroz', familia: 'cereales', estado: 'lleno' }], version: null })
     await montar()
     expect(localStorage.getItem('recetarium-despensa-sincronizada')).toBe('1')
   })

@@ -21,6 +21,7 @@ app.use(
     origin(origin, cb) {
       cb(null, !origin || origenPermitido(origin))
     },
+    exposedHeaders: ['X-Version'],
   })
 )
 app.use(express.json())

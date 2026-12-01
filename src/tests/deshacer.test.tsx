@@ -3,7 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const api = vi.hoisted(() => ({
-  getDespensa: vi.fn().mockResolvedValue([]),
+  getDespensa: vi.fn().mockResolvedValue({ valor: [], version: null }),
   saveDespensa: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -23,7 +23,7 @@ const conDespensa = ({ children }: { children: ReactNode }) => (
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  api.getDespensa.mockResolvedValue([])
+  api.getDespensa.mockResolvedValue({ valor: [], version: null })
 })
 
 describe('ranura de deshacer', () => {

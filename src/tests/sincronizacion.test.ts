@@ -2,6 +2,7 @@ import { renderHook, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useEstadoCompartido } from '../hooks/useEstadoCompartido'
 import { leer, reintentarTodo, reiniciarSincronizacion } from '../utils/sincronizacion'
+import { Conflicto } from '../api/estado'
 
 const cargar = vi.fn()
 const guardar = vi.fn()
@@ -30,7 +31,7 @@ async function hidratado(nombre?: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   reiniciarSincronizacion()
-  cargar.mockResolvedValue([])
+  cargar.mockResolvedValue({ valor: [], version: null })
   guardar.mockResolvedValue(undefined)
 })
 
@@ -39,7 +40,7 @@ describe('guardado correcto', () => {
     const { result } = await hidratado()
     act(() => result.current[1](['tomate']))
 
-    await waitFor(() => expect(guardar).toHaveBeenCalledWith(['tomate']))
+    await waitFor(() => expect(guardar).toHaveBeenCalledWith(['tomate'], null))
     await waitFor(() => expect(leer().fallos).toEqual([]))
   })
 })
@@ -118,7 +119,7 @@ describe('revalidar al volver a la pestaña', () => {
   }
 
   it('el mismo contenido con las claves en otro orden no toca el estado', async () => {
-    cargar.mockResolvedValue([])
+    cargar.mockResolvedValue({ valor: [], version: null })
     const { result } = montarObjetos()
     await waitFor(() => expect(cargar).toHaveBeenCalled())
     await act(async () => { await Promise.resolve() })
@@ -127,14 +128,14 @@ describe('revalidar al volver a la pestaña', () => {
     await waitFor(() => expect(guardar).toHaveBeenCalled())
 
     const antes = result.current[0]
-    cargar.mockResolvedValue([{ estado: 'lleno', nombre: 'tomate', familia: 'verduras' }])
+    cargar.mockResolvedValue({ valor: [{ estado: 'lleno', nombre: 'tomate', familia: 'verduras' }], version: null })
     await volverALaPestana()
 
     expect(result.current[0]).toBe(antes)
   })
 
   it('un cambio de verdad del otro dispositivo sí entra', async () => {
-    cargar.mockResolvedValue([])
+    cargar.mockResolvedValue({ valor: [], version: null })
     const { result } = montarObjetos()
     await waitFor(() => expect(cargar).toHaveBeenCalled())
     await act(async () => { await Promise.resolve() })
@@ -142,14 +143,14 @@ describe('revalidar al volver a la pestaña', () => {
     act(() => result.current[1]([{ nombre: 'tomate', familia: 'verduras', estado: 'lleno' }]))
     await waitFor(() => expect(guardar).toHaveBeenCalled())
 
-    cargar.mockResolvedValue([{ estado: 'poco', nombre: 'tomate', familia: 'verduras' }])
+    cargar.mockResolvedValue({ valor: [{ estado: 'poco', nombre: 'tomate', familia: 'verduras' }], version: null })
     await volverALaPestana()
 
     expect(result.current[0][0].estado).toBe('poco')
   })
 
   it('lo que está sin guardar aquí no lo pisa el servidor', async () => {
-    cargar.mockResolvedValue([])
+    cargar.mockResolvedValue({ valor: [], version: null })
     let resolverGuardado: () => void = () => {}
     guardar.mockImplementation(() => new Promise<void>((r) => { resolverGuardado = r }))
 
@@ -160,7 +161,7 @@ describe('revalidar al volver a la pestaña', () => {
     act(() => result.current[1]([{ nombre: 'puerro', familia: 'verduras', estado: 'lleno' }]))
     await waitFor(() => expect(guardar).toHaveBeenCalled())
 
-    cargar.mockResolvedValue([{ estado: 'lleno', nombre: 'otra cosa', familia: 'otros' }])
+    cargar.mockResolvedValue({ valor: [{ estado: 'lleno', nombre: 'otra cosa', familia: 'otros' }], version: null })
     await volverALaPestana()
 
     expect(result.current[0][0].nombre).toBe('puerro')
@@ -193,7 +194,7 @@ describe('reintentar', () => {
     guardar.mockResolvedValue(undefined)
     await act(async () => { await reintentarTodo() })
 
-    expect(guardar).toHaveBeenLastCalledWith(['tomate', 'arroz'])
+    expect(guardar).toHaveBeenLastCalledWith(['tomate', 'arroz'], null)
     expect(leer().fallos).toEqual([])
   })
 
@@ -217,7 +218,7 @@ describe('guardado pendiente al salir de la app', () => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true })
     act(() => { document.dispatchEvent(new Event('visibilitychange')) })
 
-    await waitFor(() => expect(guardar).toHaveBeenCalledWith(['tomate']))
+    await waitFor(() => expect(guardar).toHaveBeenCalledWith(['tomate'], null))
     Object.defineProperty(document, 'hidden', { value: false, configurable: true })
   })
 
@@ -236,6 +237,45 @@ describe('guardado pendiente al salir de la app', () => {
     act(() => result.current[1](['arroz']))
     act(() => { window.dispatchEvent(new Event('pagehide')) })
 
-    await waitFor(() => expect(guardar).toHaveBeenCalledWith(['arroz']))
+    await waitFor(() => expect(guardar).toHaveBeenCalledWith(['arroz'], null))
+  })
+})
+
+describe('otro dispositivo escribió entretanto', () => {
+  it('manda la versión leída y la que devuelve cada guardado', async () => {
+    cargar.mockResolvedValue({ valor: [], version: 'v1' })
+    guardar.mockResolvedValueOnce('v2')
+    const { result } = await hidratado()
+
+    act(() => result.current[1](['tomate']))
+    await waitFor(() => expect(guardar).toHaveBeenCalledWith(['tomate'], 'v1'))
+    act(() => result.current[1](['tomate', 'arroz']))
+    await waitFor(() => expect(guardar).toHaveBeenLastCalledWith(['tomate', 'arroz'], 'v2'))
+  })
+
+  it('ante un conflicto funde los dos cambios y vuelve a subir, sin perder ninguno', async () => {
+    cargar.mockResolvedValue({ valor: ['sal'], version: 'v1' })
+    guardar
+      .mockRejectedValueOnce(new Conflicto({ valor: ['sal', 'leche'], version: 'v2' }))
+      .mockResolvedValueOnce('v3')
+    const { result } = await hidratado()
+
+    act(() => result.current[1](['sal', 'tomate']))
+
+    await waitFor(() => expect(guardar).toHaveBeenLastCalledWith(['sal', 'leche', 'tomate'], 'v2'))
+    expect(result.current[0]).toEqual(['sal', 'leche', 'tomate'])
+    await waitFor(() => expect(leer().fallos).toEqual([]))
+  })
+
+  it('lo que el otro borró y aquí no se tocó desaparece', async () => {
+    cargar.mockResolvedValue({ valor: ['sal', 'leche'], version: 'v1' })
+    guardar
+      .mockRejectedValueOnce(new Conflicto({ valor: ['sal'], version: 'v2' }))
+      .mockResolvedValueOnce('v3')
+    const { result } = await hidratado()
+
+    act(() => result.current[1](['sal', 'leche', 'tomate']))
+
+    await waitFor(() => expect(guardar).toHaveBeenLastCalledWith(['sal', 'tomate'], 'v2'))
   })
 })

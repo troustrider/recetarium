@@ -6,7 +6,7 @@ import type { Receta } from '../types/receta'
 
 vi.mock('../context/DespensaContext', () => ({ useDespensa: () => ({ despensa: [] }) }))
 vi.mock('../api/estado', () => ({
-  getExtras: vi.fn().mockResolvedValue([]),
+  getExtras: vi.fn().mockResolvedValue({ valor: [], version: null }),
   saveExtras: vi.fn().mockResolvedValue(undefined),
 }))
 

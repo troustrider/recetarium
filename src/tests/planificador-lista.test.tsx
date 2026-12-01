@@ -4,15 +4,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Receta } from '../types/receta'
 
 const api = vi.hoisted(() => ({
-  getPlan: vi.fn().mockResolvedValue([]),
+  getPlan: vi.fn().mockResolvedValue({ valor: [], version: null }),
   savePlan: vi.fn().mockResolvedValue(undefined),
-  getPendientes: vi.fn().mockResolvedValue([]),
+  getPendientes: vi.fn().mockResolvedValue({ valor: [], version: null }),
   savePendientes: vi.fn().mockResolvedValue(undefined),
-  getExtras: vi.fn().mockResolvedValue([]),
+  getExtras: vi.fn().mockResolvedValue({ valor: [], version: null }),
   saveExtras: vi.fn().mockResolvedValue(undefined),
-  getDespensa: vi.fn().mockResolvedValue([]),
+  getDespensa: vi.fn().mockResolvedValue({ valor: [], version: null }),
   saveDespensa: vi.fn().mockResolvedValue(undefined),
-  getPreferencias: vi.fn().mockResolvedValue({}),
+  getPreferencias: vi.fn().mockResolvedValue({ valor: {}, version: null }),
   savePreferencias: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -87,11 +87,11 @@ async function montarHidratado() {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  api.getPlan.mockResolvedValue([])
-  api.getPendientes.mockResolvedValue([])
-  api.getExtras.mockResolvedValue([])
-  api.getDespensa.mockResolvedValue([])
-  api.getPreferencias.mockResolvedValue({})
+  api.getPlan.mockResolvedValue({ valor: [], version: null })
+  api.getPendientes.mockResolvedValue({ valor: [], version: null })
+  api.getExtras.mockResolvedValue({ valor: [], version: null })
+  api.getDespensa.mockResolvedValue({ valor: [], version: null })
+  api.getPreferencias.mockResolvedValue({ valor: {}, version: null })
 })
 
 describe('plan -> lista de la compra', () => {
@@ -280,10 +280,10 @@ describe('raciones y límites del plan', () => {
   })
 
   it('la marca de la auto-semana se guarda y vuelve del backend', async () => {
-    api.getPlan.mockResolvedValue([
+    api.getPlan.mockResolvedValue({ valor: [
       { dia: 'Lunes', recetaId: 'r1', raciones: 2, auto: true },
       { dia: 'Martes', recetaId: 'r2', raciones: 2 },
-    ])
+    ], version: null })
     const { result } = await montarHidratado()
     await waitFor(() => expect(result.current.plan.plan.Lunes).toHaveLength(1))
     expect(result.current.plan.plan.Lunes[0].auto).toBe(true)
@@ -376,7 +376,7 @@ describe('platos ya cocinados', () => {
   })
 
   it('lo cocinado se guarda y vuelve del backend', async () => {
-    api.getPlan.mockResolvedValue([{ dia: 'Lunes', recetaId: 'r1', raciones: 2, cocinada: true }])
+    api.getPlan.mockResolvedValue({ valor: [{ dia: 'Lunes', recetaId: 'r1', raciones: 2, cocinada: true }], version: null })
     const { result } = montar()
 
     await waitFor(() => expect(result.current.plan.plan.Lunes).toHaveLength(1))
@@ -384,14 +384,14 @@ describe('platos ya cocinados', () => {
 
     act(() => result.current.plan.marcarCocinada('Lunes', result.current.plan.plan.Lunes[0].id, false))
     await waitFor(() => expect(api.savePlan).toHaveBeenCalledTimes(1), { timeout: 3000 })
-    expect(api.savePlan).toHaveBeenCalledWith([{ dia: 'Lunes', recetaId: 'r1', raciones: 2, momento: 'cena' }])
+    expect(api.savePlan).toHaveBeenCalledWith([{ dia: 'Lunes', recetaId: 'r1', raciones: 2, momento: 'cena' }], null)
   })
 
   it('consumir vacía lo gastado y rebaja lo que sobra', async () => {
-    api.getDespensa.mockResolvedValue([
+    api.getDespensa.mockResolvedValue({ valor: [
       { nombre: 'pollo', familia: 'carnes', estado: 'lleno', cantidad: 800, unidad: 'g' },
       { nombre: 'curry', familia: 'especias', estado: 'lleno' },
-    ])
+    ], version: null })
     const { result } = renderHook(() => useDespensa(), { wrapper: envoltorio })
     await waitFor(() => expect(result.current.despensa).toHaveLength(2))
 
@@ -409,10 +409,10 @@ describe('platos ya cocinados', () => {
 
 describe('hidratación del plan desde el backend', () => {
   it('rehidrata por id contra el catálogo', async () => {
-    api.getPlan.mockResolvedValue([
+    api.getPlan.mockResolvedValue({ valor: [
       { dia: 'Lunes', recetaId: 'r1', raciones: 2 },
       { dia: 'Domingo', recetaId: 'r3', raciones: 1 },
-    ])
+    ], version: null })
     const { result } = montar()
 
     await waitFor(() => expect(result.current.plan.plan.Lunes).toHaveLength(1))
@@ -421,10 +421,10 @@ describe('hidratación del plan desde el backend', () => {
   })
 
   it('descarta las entradas cuya receta ya no existe', async () => {
-    api.getPlan.mockResolvedValue([
+    api.getPlan.mockResolvedValue({ valor: [
       { dia: 'Lunes', recetaId: 'r1', raciones: 1 },
       { dia: 'Martes', recetaId: 'receta-borrada', raciones: 1 },
-    ])
+    ], version: null })
     const { result } = montar()
 
     await waitFor(() => expect(result.current.plan.plan.Lunes).toHaveLength(1))
@@ -432,7 +432,7 @@ describe('hidratación del plan desde el backend', () => {
   })
 
   it('descarta los días que no son del catálogo de días', async () => {
-    api.getPlan.mockResolvedValue([{ dia: 'Lundi', recetaId: 'r1', raciones: 1 }])
+    api.getPlan.mockResolvedValue({ valor: [{ dia: 'Lundi', recetaId: 'r1', raciones: 1 }], version: null })
     const { result } = montar()
 
     await waitFor(() => expect(api.getPlan).toHaveBeenCalled())
@@ -440,7 +440,7 @@ describe('hidratación del plan desde el backend', () => {
   })
 
   it('hidratar no dispara un guardado de vuelta', async () => {
-    api.getPlan.mockResolvedValue([{ dia: 'Lunes', recetaId: 'r1', raciones: 2 }])
+    api.getPlan.mockResolvedValue({ valor: [{ dia: 'Lunes', recetaId: 'r1', raciones: 2 }], version: null })
     const { result } = montar()
 
     await waitFor(() => expect(result.current.plan.plan.Lunes).toHaveLength(1))
@@ -456,7 +456,7 @@ describe('hidratación del plan desde el backend', () => {
     expect(api.savePlan).not.toHaveBeenCalled()
 
     await waitFor(() => expect(api.savePlan).toHaveBeenCalledTimes(1), { timeout: 3000 })
-    expect(api.savePlan).toHaveBeenCalledWith([{ dia: 'Lunes', recetaId: 'r1', raciones: 1, momento: 'cena' }])
+    expect(api.savePlan).toHaveBeenCalledWith([{ dia: 'Lunes', recetaId: 'r1', raciones: 1, momento: 'cena' }], null)
   })
 
   it('una ráfaga de cambios colapsa en un solo guardado', async () => {
@@ -485,32 +485,32 @@ describe('hidratación del plan desde el backend', () => {
 
 describe('la hidratación no pisa lo que el usuario hizo mientras cargaba', () => {
   it('lo añadido al plan antes de que responda el backend se conserva y se sube', async () => {
-    let responder: (dtos: unknown[]) => void = () => {}
+    let responder: (r: { valor: unknown[]; version: null }) => void = () => {}
     api.getPlan.mockReturnValue(new Promise((resolve) => { responder = resolve as typeof responder }))
 
     const { result } = montar()
     act(() => result.current.plan.añadir('Lunes', POLLO, 2))
     expect(result.current.plan.plan.Lunes).toHaveLength(1)
 
-    await act(async () => { responder([{ dia: 'Jueves', recetaId: 'r3', raciones: 1 }]); await Promise.resolve() })
+    await act(async () => { responder({ valor: [{ dia: 'Jueves', recetaId: 'r3', raciones: 1 }], version: null }); await Promise.resolve() })
 
     expect(result.current.plan.plan.Lunes).toHaveLength(1)
     expect(result.current.plan.plan.Jueves).toHaveLength(0)
-    expect(api.savePlan).toHaveBeenCalledWith([{ dia: 'Lunes', recetaId: 'r1', raciones: 2, momento: 'cena' }])
+    expect(api.savePlan).toHaveBeenCalledWith([{ dia: 'Lunes', recetaId: 'r1', raciones: 2, momento: 'cena' }], null)
   })
 
   it('una receta marcada como comprada antes de la respuesta se conserva', async () => {
-    let responder: (dtos: unknown[]) => void = () => {}
+    let responder: (r: { valor: unknown[]; version: null }) => void = () => {}
     api.getPendientes.mockReturnValue(new Promise((resolve) => { responder = resolve as typeof responder }))
 
     const { result } = montar()
     act(() => result.current.pendientes.marcarPendientes([{ receta: POLLO, raciones: 2 }]))
     expect(result.current.pendientes.pendientes).toHaveLength(1)
 
-    await act(async () => { responder([]); await Promise.resolve() })
+    await act(async () => { responder({ valor: [], version: null }); await Promise.resolve() })
 
     expect(result.current.pendientes.pendientes).toHaveLength(1)
-    expect(api.savePendientes).toHaveBeenCalledWith([{ recetaId: 'r1', raciones: 2 }])
+    expect(api.savePendientes).toHaveBeenCalledWith([{ recetaId: 'r1', raciones: 2 }], null)
   })
 
   it('en la despensa pasa lo mismo', async () => {
@@ -531,7 +531,7 @@ describe('la hidratación no pisa lo que el usuario hizo mientras cargaba', () =
   })
 
   it('sin cambios locales, la respuesta del backend sigue mandando', async () => {
-    api.getPlan.mockResolvedValue([{ dia: 'Martes', recetaId: 'r2', raciones: 1 }])
+    api.getPlan.mockResolvedValue({ valor: [{ dia: 'Martes', recetaId: 'r2', raciones: 1 }], version: null })
     const { result } = await montarHidratado()
     expect(result.current.plan.plan.Martes).toHaveLength(1)
     expect(api.savePlan).not.toHaveBeenCalled()
@@ -639,10 +639,10 @@ describe('momentos del día', () => {
   })
 
   it('un plan guardado sin momento se lee como se leía antes: todo cenas', async () => {
-    api.getPlan.mockResolvedValue([
+    api.getPlan.mockResolvedValue({ valor: [
       { dia: 'Lunes', recetaId: 'r1', raciones: 2 },
       { dia: 'Martes', recetaId: 'r2', raciones: 2 },
-    ])
+    ], version: null })
     const { result } = await montarHidratado()
 
     expect(result.current.plan.plan.Lunes[0].momento).toBe('cena')

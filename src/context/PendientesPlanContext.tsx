@@ -31,6 +31,7 @@ export function PendientesPlanProvider({ children }: { children: ReactNode }) {
     listo: !loading && recetas.length > 0,
     cargar: getPendientes,
     guardar: savePendientes,
+    clave: (p: PendientePlanDTO) => p.recetaId,
     serializar: (lista) => [
       ...lista.map(({ receta, raciones }) => ({ recetaId: receta.id, raciones })),
       ...huerfanasRef.current,

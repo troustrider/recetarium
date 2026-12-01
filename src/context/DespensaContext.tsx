@@ -101,6 +101,7 @@ export function DespensaProvider({ children }: { children: ReactNode }) {
     inicial: leerCacheLocal,
     cargar: getDespensa,
     guardar: saveDespensa,
+    clave: (i: IngredienteDespensaDTO) => i.nombre,
     serializar: (d) => d,
     hidratar: hidratarDespensa,
     alCambiar: (d) => localStorage.setItem(STORAGE_KEY, JSON.stringify(d)),

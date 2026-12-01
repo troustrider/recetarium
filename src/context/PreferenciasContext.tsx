@@ -40,7 +40,7 @@ export function PreferenciasProvider({ children }: { children: ReactNode }) {
     nombre: 'las preferencias de la semana',
     inicial: PREFERENCIAS_POR_DEFECTO,
     cargar: getPreferencias,
-    guardar: (dto) => savePreferencias(completar(dto)),
+    guardar: (dto, version) => savePreferencias(completar(dto), version),
     serializar: (p) => p,
     hidratar: completar,
   })

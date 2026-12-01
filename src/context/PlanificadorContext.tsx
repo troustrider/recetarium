@@ -165,6 +165,7 @@ export function PlanificadorProvider({ children }: { children: ReactNode }) {
     listo: !loading && recetas.length > 0,
     cargar: getPlan,
     guardar: savePlan,
+    clave: (e: EntradaPlanDTO) => `${e.dia}|${e.momento ?? ''}|${e.recetaId}`,
     serializar: (p) => [...serializar(p), ...huerfanasRef.current],
     hidratar: (dtos) => {
       const conocidas = new Set(recetas.map((r) => r.id))

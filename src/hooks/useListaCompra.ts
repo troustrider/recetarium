@@ -48,6 +48,7 @@ function useListaCompra() {
     inicial: [],
     cargar: getExtras,
     guardar: saveExtras,
+    clave: (e: Ingrediente) => e.nombre,
     serializar: (e) => e,
     hidratar: (e) => e,
   })

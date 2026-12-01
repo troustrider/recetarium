@@ -1,6 +1,8 @@
 import * as estadoService from '../services/estadoService.js'
 import { hogarDe } from '../lib/hogar.js'
 
+export const CABECERA_VERSION = 'X-Version'
+
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 const MOMENTOS = ['desayuno', 'comida', 'cena']
@@ -160,7 +162,8 @@ function validadorDe(campo) {
 export function leerCampo(campo) {
   validadorDe(campo)
   return async (req, res) => {
-    res.json(await estadoService.getCampo(hogarDe(req), campo))
+    const { valor, version } = await estadoService.getCampo(hogarDe(req), campo)
+    res.set(CABECERA_VERSION, version).json(valor)
   }
 }
 
@@ -169,6 +172,10 @@ export function guardarCampo(campo) {
   return async (req, res) => {
     const error = validar(req.body)
     if (error) return res.status(400).json({ error })
-    res.json(await estadoService.setCampo(hogarDe(req), campo, req.body))
+    const hogarId = hogarDe(req)
+    const guardado = await estadoService.setCampo(hogarId, campo, req.body, req.get(CABECERA_VERSION) ?? null)
+    if (guardado) return res.set(CABECERA_VERSION, guardado.version).json(guardado.valor)
+    const actual = await estadoService.getCampo(hogarId, campo)
+    res.status(409).json({ error: 'Ha cambiado desde otro dispositivo', valor: actual.valor, version: actual.version })
   }
 }

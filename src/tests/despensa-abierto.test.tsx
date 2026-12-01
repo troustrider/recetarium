@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const api = vi.hoisted(() => ({
-  getDespensa: vi.fn().mockResolvedValue([]),
+  getDespensa: vi.fn().mockResolvedValue({ valor: [], version: null }),
   saveDespensa: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -23,7 +23,7 @@ const envoltorio = ({ children }: { children: ReactNode }) => <DespensaProvider>
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  api.getDespensa.mockResolvedValue([])
+  api.getDespensa.mockResolvedValue({ valor: [], version: null })
 })
 
 /** Espía la despensa del contexto desde dentro del provider. */
