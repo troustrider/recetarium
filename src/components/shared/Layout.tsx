@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChefHat, ShoppingCart, Search, Menu, X, BookOpen, ShoppingBasket, CalendarDays } from 'lucide-react'
@@ -7,10 +7,11 @@ import useDarkMode from '../../hooks/useDarkMode'
 import useCapa from '../../hooks/useCapa'
 import { useListaCompraContext } from '../../context'
 import { useSesion } from '../../context/SesionContext'
-import ListaCompraDrawer from '../lista-compra/ListaCompraDrawer'
 import AvisoDespensa from '../despensa/AvisoDespensa'
 import AvisoSincronizacion from './AvisoSincronizacion'
 import AvisoDeshacer from './AvisoDeshacer'
+
+const ListaCompraDrawer = lazy(() => import('../lista-compra/ListaCompraDrawer'))
 
 const LINKS_MAIN = [
   { to: '/', label: 'Catálogo' },
@@ -57,7 +58,14 @@ function Layout({ children }: { children: ReactNode }) {
   const [cuentaOpen, setCuentaOpen] = useState(false)  // Menú de cuenta (desktop)
   const [menuOpen, setMenuOpen] = useState(false)      // Más dropdown (desktop)
   const [mobileOpen, setMobileOpen] = useState(false)  // Mobile menu
-  const [listaOpen, setListaOpen] = useState(false)
+  const [listaOpen, setListaOpenEstado] = useState(false)
+  // La lista se descarga al abrirla la primera vez y luego se queda montada
+  // para que la animación de cierre tenga de dónde salir.
+  const [listaMontada, setListaMontada] = useState(false)
+  const setListaOpen = (abierta: boolean) => {
+    if (abierta) setListaMontada(true)
+    setListaOpenEstado(abierta)
+  }
   const [searchValue, setSearchValue] = useState('')
 
   useCapa(cuentaOpen, () => setCuentaOpen(false))
@@ -353,7 +361,11 @@ function Layout({ children }: { children: ReactNode }) {
         })}
       </nav>
 
-      <ListaCompraDrawer open={listaOpen} onClose={() => setListaOpen(false)} />
+      {listaMontada && (
+        <Suspense fallback={null}>
+          <ListaCompraDrawer open={listaOpen} onClose={() => setListaOpen(false)} />
+        </Suspense>
+      )}
       <AvisoSincronizacion />
       <AvisoDeshacer />
       <AvisoDespensa />
