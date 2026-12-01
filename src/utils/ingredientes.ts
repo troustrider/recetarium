@@ -1,5 +1,6 @@
 import type { Ingrediente, RecetaListada } from '../types/receta'
 import { ALIAS_NOMBRES } from './alias'
+import { concordar } from './plural'
 
 type ConGuarniciones = Pick<RecetaListada, 'ingredientes' | 'guarniciones'>
 
@@ -74,19 +75,25 @@ export function cantidadDeCompra(cantidad: number, unidad: string): number {
   return PIEZAS.has(unidad) ? Math.ceil(cantidad) : cantidad
 }
 
-const FRACCIONES: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾', '0.33': '⅓', '0.67': '⅔' }
+// Fracciones de cocina: cuartos, tercios y octavos (los octavos salen al escalar ¾ o ¼ por 1,5).
+const FRACCIONES: [number, string][] = [
+  [1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [3 / 8, '⅜'], [1 / 2, '½'],
+  [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [7 / 8, '⅞'],
+]
 
 export function formatNumero(n: number): string {
-  const entero = Math.floor(n)
-  const dec = +(n - entero).toFixed(2)
-  if (dec === 0) return String(entero)
-  const frac = FRACCIONES[String(dec)]
+  const r = Math.round(n * 1000) / 1000
+  const entero = Math.floor(r)
+  const dec = r - entero
+  if (dec < 0.005) return String(entero)
+  if (dec > 0.995) return String(entero + 1)
+  const frac = FRACCIONES.find(([v]) => Math.abs(dec - v) < 0.006)?.[1]
   if (frac) return entero > 0 ? `${entero}${frac}` : frac
-  return String(+n.toFixed(2))
+  return String(+r.toFixed(2)).replace('.', ',')
 }
 
 export function formatCantidad(cantidad: number, unidad: string): string {
   if (unidad === 'al gusto') return 'al gusto'
   if (unidad === 'ud') return formatNumero(cantidad)
-  return `${formatNumero(cantidad)} ${unidad}`
+  return `${formatNumero(cantidad)} ${concordar(unidad, cantidad)}`
 }

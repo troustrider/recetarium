@@ -104,8 +104,19 @@ describe('formatNumero', () => {
   })
 
   it('cae a decimal cuando la fracción no está en la tabla', () => {
-    expect(formatNumero(2.4)).toBe('2.4')
-    expect(formatNumero(0.1)).toBe('0.1')
+    expect(formatNumero(2.4)).toBe('2,4')
+    expect(formatNumero(0.1)).toBe('0,1')
+  })
+
+  it('usa octavos al escalar cuartos', () => {
+    expect(formatNumero(0.375)).toBe('⅜')
+    expect(formatNumero(1.125)).toBe('1⅛')
+    expect(formatNumero(0.125)).toBe('⅛')
+  })
+
+  it('redondea los restos de coma flotante', () => {
+    expect(formatNumero(0.1 * 3 * 10)).toBe('3')
+    expect(formatNumero(1.9999)).toBe('2')
   })
 })
 
@@ -115,6 +126,13 @@ describe('formatCantidad', () => {
     expect(formatCantidad(0.5, 'ud')).toBe('½')
   })
 
+  it('concuerda la unidad con la cantidad', () => {
+    expect(formatCantidad(3.75, 'cucharadita')).toBe('3¾ cucharaditas')
+    expect(formatCantidad(1, 'cucharada')).toBe('1 cucharada')
+    expect(formatCantidad(300, 'g')).toBe('300 g')
+    expect(formatCantidad(2, 'diente')).toBe('2 dientes')
+  })
+
   it('ignora la cantidad en lo que va al gusto', () => {
     expect(formatCantidad(1, 'al gusto')).toBe('al gusto')
     expect(formatCantidad(999, 'al gusto')).toBe('al gusto')
@@ -122,6 +140,6 @@ describe('formatCantidad', () => {
 
   it('escribe cantidad y unidad en el resto', () => {
     expect(formatCantidad(300, 'g')).toBe('300 g')
-    expect(formatCantidad(1.5, 'cucharada')).toBe('1½ cucharada')
+    expect(formatCantidad(1.5, 'cucharada')).toBe('1½ cucharadas')
   })
 })
