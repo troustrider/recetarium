@@ -69,5 +69,10 @@ exigiría la clave privada del servicio gestionado. `requireUser` acepta las dos
 
 ## Integración continua
 
-`.github/workflows/ci.yml` corre lint y el proyecto `web` en cada push. El proyecto
-`server` se queda en local: necesitaría la credencial de la rama de Neon como secret.
+`.github/workflows/ci.yml` tiene dos jobs que corren en cada push a `main` y en cada PR.
+`verificar` pasa tipos, lint, el proyecto `web` y el build. `servidor` corre el proyecto
+`server` contra la rama de pruebas de Neon, con su `DATABASE_URL` en el secret
+`DATABASE_URL_TEST`; en CI no existe `server/.env.test`, así que vale la del entorno, y el
+guard de `setup.js` sigue abortando si no apunta a `ep-gentle-field-abm7rrx3`. Como todos
+escriben en la misma rama, `servidor` va en un grupo de concurrencia y nunca corren dos a
+la vez.
