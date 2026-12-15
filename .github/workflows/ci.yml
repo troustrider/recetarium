@@ -29,3 +29,24 @@ jobs:
 
       - name: Build
         run: npx vite build
+
+  servidor:
+    runs-on: ubuntu-latest
+    # Los tests escriben en una única rama de Neon: nunca dos ejecuciones a la vez.
+    concurrency:
+      group: neon-rama-pruebas
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tests del servidor
+        run: npx vitest run --project server
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_TEST }}
