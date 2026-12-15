@@ -14,19 +14,27 @@ async function altaDesdeInvitacion(usuario) {
   `
   if (!invitacion) return null
 
-  let hogarId = invitacion.hogarId
-  if (!hogarId) {
-    const [hogar] = await sql`
-      INSERT INTO hogares (nombre) VALUES (${usuario.name || email}) RETURNING id
+  if (invitacion.hogarId) {
+    await sql`
+      INSERT INTO miembros (usuario_id, hogar_id, rol)
+      VALUES (${usuario.id}, ${invitacion.hogarId}, ${invitacion.rol})
+      ON CONFLICT (usuario_id) DO NOTHING
     `
-    hogarId = hogar.id
+  } else {
+    // Two concurrent first requests both reach here; the loser must not leave an orphan hogar.
+    const [alta] = await sql`
+      WITH h AS (
+        INSERT INTO hogares (nombre) VALUES (${usuario.name || email}) RETURNING id
+      ), m AS (
+        INSERT INTO miembros (usuario_id, hogar_id, rol)
+        SELECT ${usuario.id}, id, ${invitacion.rol} FROM h
+        ON CONFLICT (usuario_id) DO NOTHING
+        RETURNING hogar_id
+      )
+      SELECT h.id, EXISTS (SELECT 1 FROM m) AS ganada FROM h
+    `
+    if (!alta.ganada) await sql`DELETE FROM hogares WHERE id = ${alta.id}`
   }
-
-  await sql`
-    INSERT INTO miembros (usuario_id, hogar_id, rol)
-    VALUES (${usuario.id}, ${hogarId}, ${invitacion.rol})
-    ON CONFLICT (usuario_id) DO NOTHING
-  `
   await sql`UPDATE invitados SET usado_en = now() WHERE email = ${email} AND usado_en IS NULL`
 
   const [miembro] = await sql`
