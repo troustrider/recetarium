@@ -125,6 +125,12 @@ describe('requireUser', () => {
 
     const [{ count }] = await sql`SELECT count(*)::int FROM miembros WHERE hogar_id = ${uno.hogarId}`
     expect(count).toBe(1)
+
+    const [{ hogares }] = await sql`
+      SELECT count(*)::int AS hogares FROM hogares
+      WHERE nombre = (SELECT nombre FROM hogares WHERE id = ${uno.hogarId})
+    `
+    expect(hogares).toBe(1)
   })
 
   it('marca la invitación como usada', async () => {
