@@ -10,6 +10,7 @@ El despliegue es automático: cada push a `main` lanza un nuevo build.
 
 El proyecto es un monorepo con frontend (Vite) y backend (Express). Vercel lo gestiona con un solo `vercel.json` en la raíz:
 
+- `regions` fija la función en `lhr1` (Londres), junto a la BD de Neon (`aws-eu-west-2`). El driver HTTP de Neon hace un viaje de ida y vuelta por consulta, así que la función va al lado de la BD, no de los usuarios. Si la BD cambia de región, esto cambia con ella.
 - Las rutas `/api/*` se redirigen a `api/index.js`, que actúa como función serverless.
 - `api/index.js` es un wrapper ESM que importa el servidor Express desde `server/src/index.js`.
 - `includeFiles` bundlea `server/src/**` y `server/package.json` junto con la función.
@@ -18,6 +19,7 @@ El proyecto es un monorepo con frontend (Vite) y backend (Express). Vercel lo ge
 
 ```json
 {
+  "regions": ["lhr1"],
   "functions": {
     "api/index.js": {
       "includeFiles": "server/src/**,server/package.json"
